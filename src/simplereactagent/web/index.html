@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PubMed Research Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --paper: #f4f7f8;
+            --surface: #ffffff;
+            --ink: #15212b;
+            --muted: #5d6b76;
+            --rule: #d6dfe3;
+            --accent: #2f45c9;
+            --accent-ink: #ffffff;
+            --wash: #e8edf9;
+            --ok: #1d7a55;
+            --warn: #a15c07;
+            --err: #b42318;
+            --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+            --sans: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root {
+                --paper: #0f171d;
+                --surface: #16222a;
+                --ink: #e6edf1;
+                --muted: #90a0ab;
+                --rule: #2a3a44;
+                --accent: #8ea0ff;
+                --accent-ink: #0f171d;
+                --wash: #1b2750;
+                --ok: #5fd0a0;
+                --warn: #e3b04b;
+                --err: #ff8a7e;
+            }
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            height: 100%
+        }
+
+        body {
+            margin: 0;
+            background: var(--paper);
+            color: var(--ink);
+            font: 15px/1.55 var(--sans);
+            -webkit-font-smoothing: antialiased
+        }
+
+        a {
+            color: var(--accent)
+        }
+
+        .app {
+            max-width: 760px;
+            margin: 0 auto;
+            padding: 0 20px 160px
+        }
+
+        header {
+            padding: 44px 0 8px
+        }
+
+        h1 {
+            font: 500 34px/1.1 var(--serif);
+            letter-spacing: -.01em;
+            margin: 0 0 6px
+        }
+
+        .sub {
+            color: var(--muted);
+            margin: 0;
+            max-width: 56ch
+        }
+
+        /* empty state */
+        .try {
+            margin: 28px 0 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px
+        }
+
+        .try button {
+            all: unset;
+            cursor: pointer;
+            padding: 10px 0;
+            border-top: 1px solid var(--rule);
+            font: 400 19px/1.35 var(--serif)
+        }
+
+        .try button:last-child {
+            border-bottom: 1px solid var(--rule)
+        }
+
+        .try button:hover {
+            color: var(--accent)
+        }
+
+        .try button:focus-visible,
+        .send:focus-visible,
+        textarea:focus-visible,
+        summary:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+            border-radius: 4px
+        }
+
+        /* a run = one question */
+        .run {
+            margin-top: 44px
+        }
+
+        .q {
+            font: 500 26px/1.25 var(--serif);
+            margin: 0 0 6px;
+            letter-spacing: -.005em
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 13px;
+            min-height: 20px;
+            margin-bottom: 14px
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent);
+            animation: pulse 1.2s ease-in-out infinite
+        }
+
+        .run.finished .dot {
+            animation: none;
+            background: var(--ok)
+        }
+
+        .run.failed .dot {
+            animation: none;
+            background: var(--err)
+        }
+
+        @keyframes pulse {
+            50% {
+                opacity: .25;
+                transform: scale(.7)
+            }
+        }
+
+        /* trace: a real sequence, so it gets a rail */
+        .trace {
+            position: relative;
+            margin-left: 4px;
+            padding-left: 22px;
+            border-left: 1px solid var(--rule)
+        }
+
+        .step {
+            position: relative;
+            padding: 2px 0 16px
+        }
+
+        .step::before {
+            content: "";
+            position: absolute;
+            left: -27px;
+            top: 9px;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--paper);
+            border: 2px solid var(--accent)
+        }
+
+        .thought {
+            font: italic 400 16px/1.5 var(--serif);
+            color: var(--muted);
+            margin: 0 0 8px;
+            white-space: pre-wrap
+        }
+
+        .thought:empty {
+            display: none
+        }
+
+        .call {
+            background: var(--surface);
+            border: 1px solid var(--rule);
+            border-radius: 10px;
+            margin: 6px 0;
+            overflow: hidden
+        }
+
+        .call-head {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 9px 12px
+        }
+
+        .verb {
+            font-weight: 600;
+            font-size: 13px
+        }
+
+        .args {
+            font: 400 12px var(--mono);
+            color: var(--muted);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0
+        }
+
+        .result {
+            padding: 2px 12px 12px;
+            font-size: 14px
+        }
+
+        .result.waiting {
+            color: var(--muted);
+            font-size: 13px;
+            padding-bottom: 10px
+        }
+
+        .result.err {
+            color: var(--err)
+        }
+
+        .pmids {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px
+        }
+
+        .pmids a {
+            font: 400 12px var(--mono);
+            text-decoration: none;
+            background: var(--wash);
+            color: var(--accent);
+            padding: 2px 8px;
+            border-radius: 999px
+        }
+
+        .paper {
+            padding: 8px 0;
+            border-top: 1px solid var(--rule)
+        }
+
+        .paper:first-child {
+            border-top: 0
+        }
+
+        .paper a {
+            font-weight: 500;
+            color: var(--ink);
+            text-decoration: none
+        }
+
+        .paper a:hover {
+            color: var(--accent);
+            text-decoration: underline
+        }
+
+        .meta {
+            color: var(--muted);
+            font-size: 12.5px
+        }
+
+        .badge {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--ok);
+            margin-left: 6px
+        }
+
+        details {
+            margin-top: 8px
+        }
+
+        summary {
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 12.5px;
+            width: max-content
+        }
+
+        pre {
+            margin: 6px 0 0;
+            max-height: 220px;
+            overflow: auto;
+            font: 400 11.5px/1.5 var(--mono);
+            background: var(--paper);
+            padding: 10px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            word-break: break-word
+        }
+
+        .caret::after {
+            content: "";
+            display: inline-block;
+            width: 2px;
+            height: 1em;
+            background: var(--accent);
+            margin-left: 2px;
+            vertical-align: -2px;
+            animation: blink 1s steps(1) infinite
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0
+            }
+        }
+
+        /* the answer is the hero: plain serif prose on paper */
+        .answer {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 2px solid var(--ink);
+            font: 400 19px/1.65 var(--serif);
+            max-width: 66ch
+        }
+
+        .answer p {
+            margin: 0 0 .85em
+        }
+
+        .answer h3 {
+            font: 600 20px var(--serif);
+            margin: 1.2em 0 .4em
+        }
+
+        .answer ul {
+            padding-left: 1.2em;
+            margin: 0 0 .9em
+        }
+
+        .answer li {
+            margin: .3em 0
+        }
+
+        .answer code {
+            font: 400 .8em var(--mono);
+            background: var(--wash);
+            padding: 1px 5px;
+            border-radius: 4px
+        }
+
+        .error {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-left: 3px solid var(--err);
+            background: var(--surface);
+            color: var(--err);
+            font-size: 14px
+        }
+
+        /* composer */
+        .composer {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 16px 20px 22px;
+            background: linear-gradient(transparent, var(--paper) 38%)
+        }
+
+        .box {
+            max-width: 760px;
+            margin: 0 auto;
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            background: var(--surface);
+            border: 1px solid var(--rule);
+            border-radius: 14px;
+            padding: 8px 8px 8px 16px
+        }
+
+        .box:focus-within {
+            border-color: var(--accent)
+        }
+
+        textarea {
+            flex: 1;
+            resize: none;
+            border: 0;
+            background: transparent;
+            color: var(--ink);
+            font: 400 16px/1.5 var(--sans);
+            padding: 8px 0;
+            max-height: 160px;
+            outline: none
+        }
+
+        textarea::placeholder {
+            color: var(--muted)
+        }
+
+        .send {
+            all: unset;
+            cursor: pointer;
+            background: var(--accent);
+            color: var(--accent-ink);
+            font-weight: 600;
+            padding: 9px 18px;
+            border-radius: 9px
+        }
+
+        .send.stop {
+            background: transparent;
+            color: var(--ink);
+            border: 1px solid var(--rule)
+        }
+
+        .send:disabled {
+            opacity: .45;
+            cursor: not-allowed
+        }
+
+        @media (max-width:520px) {
+            h1 {
+                font-size: 28px
+            }
+
+            .q {
+                font-size: 22px
+            }
+
+            .answer {
+                font-size: 18px
+            }
+
+            .args {
+                display: none
+            }
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            * {
+                animation: none !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <header id="intro">
+            <h1>PubMed Research Agent</h1>
+            <p class="sub">Ask a biomedical question. The agent searches PubMed, reads abstracts and open-access papers,
+                and writes an answer with PMID citations. You can watch each step as it happens.</p>
+            <div class="try" id="try"></div>
+        </header>
+        <main id="feed"></main>
+    </div>
+
+    <form class="composer" id="form">
+        <div class="box">
+            <textarea id="input" rows="1" maxlength="1000" placeholder="Ask about a topic, e.g. melatonin and jet lag"
+                aria-label="Your question"></textarea>
+            <button class="send" id="send" type="submit">Ask</button>
+        </div>
+    </form>
+
+    <script>
+        const $ = s => document.querySelector(s);
+        const feed = $('#feed'), input = $('#input'), sendBtn = $('#send');
+        let ctrl = null, busy = false;
+
+        const EXAMPLES = [
+            'What does recent research say about sleep deprivation and working memory?',
+            'Is intermittent fasting effective for type 2 diabetes?',
+            'How well do mRNA vaccines protect against long COVID?'
+        ];
+        EXAMPLES.forEach(t => {
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+            b.onclick = () => ask(t); $('#try').appendChild(b);
+        });
+
+        const VERBS = {
+            search_pubmed: ['Searched PubMed', 'Searching PubMed'],
+            fetch_pubmed_articles: ['Read abstracts', 'Reading abstracts'],
+            fetch_full_text: ['Read full text', 'Opening full text']
+        };
+        const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const pm = id => `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(id)}/`;
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text != null) e.textContent = text;
+            return e;
+        }
+
+        function md(src) {
+            const inline = t => t
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/`(.+?)`/g, '<code>$1</code>')
+                .replace(/\bPMID:?\s*(\d{5,9})/gi, '<a href="https://pubmed.ncbi.nlm.nih.gov/$1/" target="_blank" rel="noopener">PMID $1</a>');
+            let html = '', list = false;
+            for (const l of esc(src).split('\n')) {
+                const li = l.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/);
+                if (li) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(li[1])}</li>`; continue; }
+                if (list) { html += '</ul>'; list = false; }
+                if (h) html += `<h3>${inline(h[1])}</h3>`;
+                else if (l.trim()) html += `<p>${inline(l)}</p>`;
+            }
+            return html + (list ? '</ul>' : '');
+        }
+
+        function renderResult(box, name, out) {
+            box.className = 'result'; box.textContent = '';
+            if (out && out.error) { box.classList.add('err'); box.textContent = out.error; return; }
+
+            if (name === 'search_pubmed' && out) {
+                box.append(el('div', null, `${out.count.toLocaleString()} matches, showing ${out.pmids.length}`));
+                const wrap = el('div', 'pmids');
+                out.pmids.forEach(id => { const a = el('a', null, id); a.href = pm(id); a.target = '_blank'; a.rel = 'noopener'; wrap.append(a); });
+                box.append(wrap);
+            } else if (name === 'fetch_pubmed_articles' && Array.isArray(out)) {
+                out.forEach(p => {
+                    const row = el('div', 'paper'), a = el('a', null, p.title || '(untitled)');
+                    a.href = pm(p.pmid); a.target = '_blank'; a.rel = 'noopener';
+                    const meta = el('div', 'meta', [p.journal, p.publication_date].filter(Boolean).join(', ') + (p.journal || p.publication_date ? ', ' : '') + 'PMID ' + p.pmid);
+                    if (p.pmcid) meta.append(el('span', 'badge', 'Full text available'));
+                    row.append(a, meta); box.append(row);
+                });
+            } else if (name === 'fetch_full_text') {
+                box.append(el('div', null, out ? `${out.full_text.length.toLocaleString()} characters from ${out.identifier}${out.truncated ? ' (shortened)' : ''}` : 'No open-access full text for this article'));
+            }
+
+            const d = el('details'), s = el('summary', null, 'Raw output'), pre = el('pre', null, JSON.stringify(out, null, 2));
+            d.append(s, pre); box.append(d);
+        }
+
+        function newRun(question) {
+            const run = el('section', 'run');
+            const q = el('h2', 'q', question);
+            const status = el('div', 'status'); status.append(el('span', 'dot'), el('span', null, 'Starting'));
+            const trace = el('div', 'trace');
+            run.append(q, status, trace);
+            feed.append(run);
+            run.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return { run, status, trace, step: null, thought: null, text: '', hadTool: false, pending: [] };
+        }
+
+        function setStatus(r, msg) { r.status.lastChild.textContent = msg; }
+
+        function handle(ev, data, r) {
+            if (ev === 'step') {
+                r.step = el('div', 'step'); r.thought = el('p', 'thought caret'); r.text = ''; r.hadTool = false;
+                r.step.append(r.thought); r.trace.append(r.step);
+                setStatus(r, 'Thinking');
+            } else if (ev === 'text') {
+                r.text += data.chunk; r.thought.textContent = r.text;
+            } else if (ev === 'tool_call') {
+                r.hadTool = true; r.thought.classList.remove('caret');
+                const card = el('div', 'call'), head = el('div', 'call-head');
+                const v = VERBS[data.name] || [data.name, data.name];
+                head.append(el('span', 'verb', v[1]), el('span', 'args', JSON.stringify(data.args)));
+                const box = el('div', 'result waiting', 'Working…');
+                card.append(head, box); r.step.append(card);
+                r.pending.push({ name: data.name, head, box, verb: v[0] });
+                setStatus(r, v[1] + '…');
+            } else if (ev === 'observation') {
+                const p = r.pending.shift(); if (!p) return;
+                p.head.querySelector('.verb').textContent = p.verb;
+                renderResult(p.box, p.name, data.output);
+            } else if (ev === 'done') {
+                r.thought.classList.remove('caret');
+                if (!r.hadTool && r.text.trim()) {              // last step with no tool call = the answer
+                    r.step.remove();
+                    const a = el('article', 'answer'); a.innerHTML = md(r.text); r.run.append(a);
+                }
+                if (!r.trace.children.length) r.trace.remove();
+                r.run.classList.add('finished'); setStatus(r, 'Done');
+            } else if (ev === 'error') {
+                r.thought && r.thought.classList.remove('caret');
+                r.run.classList.add('failed'); setStatus(r, 'Stopped');
+                r.run.append(el('div', 'error', data.message));
+            }
+        }
+
+        async function ask(question) {
+            question = question.trim();
+            if (!question || busy) return;
+            $('#intro').style.display = 'none';
+            input.value = ''; input.style.height = 'auto';
+            const r = newRun(question);
+            setBusy(true);
+            ctrl = new AbortController();
+            try {
+                const res = await fetch('/api/ask', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question }), signal: ctrl.signal
+                });
+                if (!res.ok || !res.body) throw new Error(`Server returned ${res.status}`);
+                const reader = res.body.getReader(), dec = new TextDecoder();
+                let buf = '';
+                for (; ;) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buf += dec.decode(value, { stream: true });
+                    let i;
+                    while ((i = buf.indexOf('\n\n')) >= 0) {
+                        const raw = buf.slice(0, i); buf = buf.slice(i + 2);
+                        const ev = (raw.match(/^event: (.*)$/m) || [])[1], dt = (raw.match(/^data: (.*)$/m) || [])[1];
+                        if (ev) handle(ev, JSON.parse(dt || '{}'), r);
+                    }
+                }
+            } catch (e) {
+                if (e.name === 'AbortError') {
+                    r.thought && r.thought.classList.remove('caret');
+                    r.run.classList.add('failed'); setStatus(r, 'Stopped by you');
+                } else {
+                    handle('error', { message: 'Could not reach the server. Is it running? ' + e.message }, r);
+                }
+            } finally {
+                setBusy(false); ctrl = null; input.focus();
+            }
+        }
+
+        function setBusy(b) {
+            busy = b;
+            sendBtn.textContent = b ? 'Stop' : 'Ask';
+            sendBtn.classList.toggle('stop', b);
+            input.disabled = b;
+        }
+
+        $('#form').addEventListener('submit', e => {
+            e.preventDefault();
+            if (busy) { ctrl && ctrl.abort(); return; }
+            ask(input.value);
+        });
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form').requestSubmit(); }
+        });
+        input.addEventListener('input', () => {
+            input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px';
+        });
+        input.focus();
+    </script>
+</body>
+
+</html>

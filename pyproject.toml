@@ -7,7 +7,15 @@ authors = [
     { name = "Abhi", email = "133625954+Abhir12345@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "anthropic>=2.17.0",
+    "black>=26.10.1",
+    "fastapi>=0.165.1",
+    "isort>=9.0.2",
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+    "uvicorn>=0.55.0",
+]
 
 [project.scripts]
 simplereactagent = "simplereactagent:main"
