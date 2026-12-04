@@ -168,7 +168,7 @@ uvicorn simplereactagent.server:app --reload
 python -m simplereactagent.agent.agent
 ```
 
-## 9. Design notes and limits
+## 8. Design notes and limits
 
 - **Iteration cap:** the loop stops after 10 iterations and reports that it hit the limit.
 - **Output limit:** each model call is capped at 4,096 tokens. If a response is cut off, the UI says so.
